@@ -11,7 +11,7 @@ console.timeEnd("test")
 
 console.time("test 2")
 for (const autocompleteEdge of autocompleteEdges) {
-	console.log(wordToAutocomplete.slice(0, -1) + wordsGraph.complete(autocompleteEdge))
+	console.log(wordToAutocomplete.slice(0, -2) + wordsGraph.complete(autocompleteEdge))
 }
 console.timeEnd("test 2")
 

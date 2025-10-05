@@ -1,31 +1,41 @@
-import type { Edge, Letter, Word } from "./types.d.ts"
+import type { OneOf3 } from "space.types"
+import type { FromEdge, ToEdge, Edge, Letter, Word } from "./types.js"
+import Collection from "./Collection.js"
+import { isEdge, isFromEdge, isToEdge } from "./helpers.js"
 
 /** A graph that connects each letter of a set of words together */
 export default class WordsGraph {
 	/**
-	 * All the vertices in the graph
+	 * A map from vertices to the edges which the vertices are the `from` vertex in the edge.
 	 */
-	#vertices: Set<Letter>
+	#fromVertexToEdge: Map<Letter, Collection<Edge>>
 	/**
-	 * All the edges in the graph
+	 * A map from vertices to the edges which the vertices are the `to` vertex in the edge.
 	 */
-	#edges: Set<Edge>
+	#toVertexFromEdge: Map<Letter, Collection<Edge>>
 
 	/**
 	 * All the vertices in the graph
 	 */
-	get vertices() { return this.#vertices }
+	get vertices(): Set<Letter> { return new Set(this.#fromVertexToEdge.keys()) }
 	/**
 	 * All the edges in the graph
 	 */
-	get edges() { return this.#edges }
+	get edges(): Collection<Edge> {
+		return this.#fromVertexToEdge
+			.values()
+			.reduce((pre, curr) => {
+				curr.forEach(edge => pre.add(edge))
+				return pre
+			})
+	}
 
 	/**
 	 * Construct a new WordsGraph
 	 */
 	constructor() {
-		this.#vertices = new Set()
-		this.#edges = new Set()
+		this.#fromVertexToEdge = new Map()
+		this.#toVertexFromEdge = new Map()
 	}
 
 	////////////////////////
@@ -35,9 +45,12 @@ export default class WordsGraph {
 	/**
 	 * Add a vertex to the graph
 	 * @param vertex The vertex to add
+	 * @returns The WordsGraph itself to chain adding vertices
 	 */
-	addVertex(vertex: Letter): void {
-		this.#vertices.add(vertex)
+	addVertex(vertex: Letter): this {
+		this.#fromVertexToEdge.set(vertex, new Collection())
+		this.#toVertexFromEdge.set(vertex, new Collection())
+		return this
 	}
 
 	/**
@@ -45,8 +58,8 @@ export default class WordsGraph {
 	 * @param vertex The vertex to get all the edges connected to it
 	 * @returns All the edges connected to a vertex
 	 */
-	vertexEdges(vertex: Letter): Set<Edge> {
-		return new Set(this.#edges.values().filter(edge => edge.from === vertex || edge.to === vertex))
+	vertexEdges(vertex: Letter): Collection<Edge> {
+		return this.fromVertexEdges(vertex).union(this.toVertexEdges(vertex))
 	}
 
 	/**
@@ -54,8 +67,8 @@ export default class WordsGraph {
 	 * @param vertex The vertex to get all the edges that go from it
 	 * @returns All the edges that go from a vertex
 	 */
-	fromVertexEdges(vertex: Letter): Set<Edge> {
-		return new Set(this.#edges.values().filter(edge => edge.from === vertex))
+	fromVertexEdges(vertex: Letter): Collection<Edge> {
+		return this.#fromVertexToEdge.get(vertex)!
 	}
 
 	/**
@@ -63,8 +76,8 @@ export default class WordsGraph {
 	 * @param vertex The vertex to get all the edges that go to it
 	 * @returns All the edges that go to a vertex
 	 */
-	toVertexEdges(vertex: Letter): Set<Edge> {
-		return new Set(this.#edges.values().filter(edge => edge.to === vertex))
+	toVertexEdges(vertex: Letter): Collection<Edge> {
+		return this.#toVertexFromEdge.get(vertex)!
 	}
 
 	//////////////////////
@@ -74,14 +87,73 @@ export default class WordsGraph {
 	/**
 	 * Add an edge to the graph
 	 * @param edge The edge to add
+	 * @returns The WordsGraph itself to chain adding edges
 	 */
-	addEdge(edge: Edge): void {
+	// addEdge(edge: Edge): this {
+	// 	// Check that each vertex exist in the graph
+	// 	if (!this.#fromVertexToEdge.has(edge.from)) throw new Error(`Vertex "${edge.from}" was not found.`)
+	// 	if (!this.#fromVertexToEdge.has(edge.to)) throw new Error(`Vertex "${edge.to}" was not found.`)
+
+	// 	// Add edge to graph
+	// 	this.#fromVertexToEdge.get(edge.from)!.add({
+	// 		id: edge.id,
+	// 		sequence: edge.sequence,
+	// 		next: edge.next,
+	// 		to: edge.to,
+	// 	})
+	// 	this.#toVertexFromEdge.get(edge.to)!.add({
+	// 		id: edge.id,
+	// 		sequence: edge.sequence,
+	// 		next: edge.next,
+	// 		from: edge.from,
+	// 	})
+
+	// 	return this
+	// }
+
+	addEdges(edges: Omit<Edge, "next">[]): this {
+		if (edges.length === 0) return this
+
 		// Check that each vertex exist in the graph
-		if (!this.#vertices.has(edge.from)) throw new Error(`Vertex "${edge.from}" was not found.`)
-		if (!this.#vertices.has(edge.to)) throw new Error(`Vertex "${edge.to}" was not found.`)
+		if (!this.#fromVertexToEdge.has(edges[edges.length - 1]!.from)) throw new Error(`Vertex "${edges[edges.length - 1]!.from}" was not found.`)
+		if (!this.#fromVertexToEdge.has(edges[edges.length - 1]!.to)) throw new Error(`Vertex "${edges[edges.length - 1]!.to}" was not found.`)
+
+		let currentEdge: Edge = {
+			id: edges[edges.length - 1]!.id,
+			sequence: edges[edges.length - 1]!.sequence,
+			next: null,
+			from: edges[edges.length - 1]!.from,
+			to: edges[edges.length - 1]!.to,
+		}
 
 		// Add edge to graph
-		this.#edges.add(edge)
+		this.#fromVertexToEdge.get(edges[edges.length - 1]!.from)!.add(currentEdge)
+		this.#toVertexFromEdge.get(edges[edges.length - 1]!.to)!.add(currentEdge)
+
+		// Only one edge is added
+		if (edges.length === 1) return this
+
+		for (let i = edges.length - 2; i >= 0; i--) {
+			const edge = edges[i]!
+
+			// Check that each vertex exist in the graph
+			if (!this.#fromVertexToEdge.has(edge.from)) throw new Error(`Vertex "${edge.from}" was not found.`)
+			if (!this.#fromVertexToEdge.has(edge.to)) throw new Error(`Vertex "${edge.to}" was not found.`)
+
+			currentEdge = {
+				id: edge.id,
+				sequence: edge.sequence,
+				next: currentEdge,
+				from: edge.from,
+				to: edge.to,
+			}
+
+			// Add edge to graph
+			this.#fromVertexToEdge.get(edge.from)!.add(currentEdge)
+			this.#toVertexFromEdge.get(edge.to)!.add(currentEdge)
+		}
+
+		return this
 	}
 
 	/**
@@ -89,41 +161,74 @@ export default class WordsGraph {
 	 * @param edge The edge specifications to search for
 	 * @returns The edge, or `undefined` if not found
 	 */
-	findEdge(edge: Partial<Edge>): Edge | undefined {
-		return this.#edges.values().find(e => {
-			for (const key of Object.keys(edge)) {
-				if (edge[key as keyof Edge] !== e[key as keyof Edge]) return false
-			}
-			return true
-		})
-	}
+	// findEdge(edge: Partial<Edge>): Edge | undefined {
+	// 	return this.edges.values().find(e => {
+	// 		for (const key of Object.keys(edge)) {
+	// 			if (edge[key as keyof Edge] !== e[key as keyof Edge]) return false
+	// 		}
+	// 		return true
+	// 	})
+	// }
 
 	/**
 	 * Find all the edges that match a particular specifications
 	 * @param edge The edge specifications to search the edges for
 	 * @returns The edges that match the particular specifications
 	 */
-	findAllEdges(edge: Partial<Edge>): Set<Edge> {
-		return new Set(this.#edges.values().filter(e => {
-			for (const key of Object.keys(edge)) {
-				if (edge[key as keyof Edge] !== e[key as keyof Edge]) return false
-			}
-			return true
-		}))
+	// findAllEdges(edge: Partial<Edge>): Set<Edge> {
+	// 	return new Set(this.#edges.values().filter(e => {
+	// 		for (const key of Object.keys(edge)) {
+	// 			if (edge[key as keyof Edge] !== e[key as keyof Edge]) return false
+	// 		}
+	// 		return true
+	// 	}))
+	// }
+
+	/**
+	 * Get the full edge (i.e. have all the properties such as `from`, `to`, etc.)
+	 * @param edge The edge to get
+	 * @returns The full edge
+	 */
+	#completeEdgeNoCheck(edge: OneOf3<FromEdge, ToEdge, Edge>): Edge | undefined {
+		if (isFromEdge(edge)) return this.#fromVertexToEdge.get(edge.from)!.find(e => e.id === edge.id && e.sequence === edge.sequence)
+		else if (isToEdge(edge)) return this.#toVertexFromEdge.get(edge.to)!.find(e => e.id === edge.id && e.sequence === edge.sequence)
+		else return edge
 	}
 
 	/**
-	 * Get the next edge in the sequence
-	 * @param edge The edge to get the next of
-	 * @returns The next edge in the sequence
+	 * Get the full edge (i.e. have all the properties such as `from`, `to`, etc.)
+	 * @param edge The edge to get
+	 * @returns The full edge
+	 * @throws An error if the edge is not found
 	 */
-	nextEdge(edge: Edge): Edge | undefined {
-		// Get all the edges from the to letter, then get only the one that matches the same ID and the sequence is the next
-		return this.findEdge({
-			from: edge.to,
-			id: edge.id,
-			sequence: edge.sequence + 1
-		})
+	completeEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): Edge {
+		// Check if the edge exists in the graph
+		this.#checkEdge(edge)
+
+		return this.#completeEdgeNoCheck(edge)!
+	}
+
+	/**
+	 * Checks if the graph has an edge
+	 * @param edge The edge to search for
+	 * @returns `true` if the graph has the edge; `false` otherwise
+	 * @throws An error if the edge given is not an edge
+	 */
+	hasEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): boolean {
+		if (isEdge(edge)) return this.#fromVertexToEdge.get(edge.from)!.has(edge)
+		else if (isFromEdge(edge)) return typeof this.#completeEdgeNoCheck(edge) !== "undefined"
+		else if (isToEdge(edge)) return typeof this.#completeEdgeNoCheck(edge) !== "undefined"
+
+		throw new Error(`Edge ${edge} is not an edge.`)
+	}
+
+	/**
+	 * Check if an edge exists in the graph. If it doesn't, throw an error
+	 * @param edge The edge to check for
+	 * @throws An error if the edge is not found
+	 */
+	#checkEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): void {
+		if (!this.hasEdge(edge)) throw new Error(`Edge ${edge} does not exist in graph.`)
 	}
 
 	//////////////////////
@@ -135,17 +240,17 @@ export default class WordsGraph {
 	 * @param edge The edge to start from
 	 * @returns The rest of the word
 	 */
-	complete(edge: Edge): Word {
-		let currentEdge: Edge | undefined = edge
-		let word: Word = currentEdge.from
+	complete(edge: OneOf3<ToEdge, FromEdge, Edge>): Word {
+		let word: Word = typeof edge.from === "undefined" ? "" : edge.from
+		let currentEdge: ToEdge | null = edge as ToEdge
 
 		// While the current edge exists
-		while (typeof currentEdge !== "undefined") {
+		while (currentEdge !== null) {
 			// Add the to letter to the word
 			word += currentEdge.to
 
 			// Get the next edge
-			currentEdge = this.nextEdge(currentEdge)
+			currentEdge = currentEdge.next
 		}
 
 		return word
@@ -202,7 +307,7 @@ export default class WordsGraph {
 
 		// Complete each edge
 		for (const edge of autocompleteEdges) {
-			words.push(word.slice(0, -1) + this.complete(edge))
+			words.push(word.slice(0, -2) + this.complete(edge))
 		}
 
 		return words
@@ -216,28 +321,4 @@ export default class WordsGraph {
 	// 	}
 	// 	return words
 	// }
-}
-
-function permutation(word: Word): Word[] {
-	const result: Word[] = []
-
-	function permute(currentArr: Word, remainingArr: Word) {
-		// Base case: if there are no remaining elements, a complete permutation is formed.
-		if (remainingArr.length === 0) {
-			result.push(currentArr)
-			return
-		}
-
-		// Recursive step: iterate through the remaining elements
-		for (let i = 0; i < remainingArr.length; i++) {
-			const nextElement = remainingArr[i]
-			const newCurrentArr = currentArr + nextElement // Add the next element
-			const newRemainingArr = remainingArr.slice(0, i) + remainingArr.slice(i + 1) // Remove the chosen element
-
-			permute(newCurrentArr, newRemainingArr) // Recurse with the updated arrays
-		}
-	}
-
-	permute("", word) // Start the recursion with an empty current array and the full input array
-	return result
 }

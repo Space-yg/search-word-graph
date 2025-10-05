@@ -7,16 +7,26 @@ export type BaseEdge = {
 	sequence: number
 }
 
-export type FromEdgeProps = {
+type FromEdgeOnlyProps = {
+	next: FromEdge | null
+}
+
+type BaseFromEdge = BaseEdge & {
 	from: Letter
 }
 
-export type FromEdge = BaseEdge & FromEdgeProps
+export type FromEdge = BaseFromEdge & FromEdgeOnlyProps
 
-export type ToEdgeProps = {
+type ToEdgeOnlyProps = {
+	next: ToEdge | null
+}
+
+type BaseToEdge = BaseEdge & {
 	to: Letter
 }
 
-export type ToEdge = BaseEdge & ToEdgeProps
+export type ToEdge = BaseToEdge & ToEdgeOnlyProps
 
-export type Edge = FromEdge & ToEdge
+export type Edge = BaseFromEdge & BaseToEdge & {
+	next: Edge | null
+}

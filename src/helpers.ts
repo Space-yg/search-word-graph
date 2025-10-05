@@ -1,6 +1,12 @@
 import type { OneOf3 } from "space.types"
 import type { Word, FromEdge, ToEdge, Edge } from "./types.d.ts"
 
+/**
+ * Checks if 2 objects are equal
+ * @param obj1 The first object to check if it is equal to the second
+ * @param obj2 The second object to check if it is equal to the first
+ * @returns `true` if they are equal; `false` otherwise
+ */
 export function equalObj(obj1: Record<any, unknown>, obj2: Record<any, unknown>): boolean {
 	if (Object.keys(obj1).length !== Object.keys(obj2).length) return false
 
@@ -11,10 +17,40 @@ export function equalObj(obj1: Record<any, unknown>, obj2: Record<any, unknown>)
 	return true
 }
 
-export function softEqualEdges(edge1: OneOf3<FromEdge, ToEdge, Edge>, edge2: OneOf3<FromEdge, ToEdge, Edge>): boolean {
-	const common = edge1.id === edge2.id && edge1.sequence === edge2.sequence
+/** All the primitive types */
+type Primitive = string | number | bigint | boolean | symbol | Function | null | undefined
 
-	// if (typeof edge2.from === "undefined") console.log(edge1, edge2)
+/**
+ * Checks if 2 primitive values are equal
+ * @param primitive1 The first value to check if it is equal to the second
+ * @param primitive2 The second value to check if it is equal to the first
+ * @returns `true` if they are equal; `false` otherwise
+ */
+export function equalPrimitive(primitive1: Primitive, primitive2: Primitive): boolean {
+	return primitive1 === primitive2
+}
+
+/**
+ * Checks if 2 values are equal
+ * @param value1 The first value to check if it is equal to the second
+ * @param value2 The second value to check if it is equal to the first
+ * @returns `true` if they are equal; `false` otherwise
+ */
+export function equal(value1: any, value2: any): boolean {
+	if (typeof value1 !== typeof value2) return false
+
+	if (typeof value1 === "object") return equalObj(value1, value2)
+	else return equalPrimitive(value1, value2)
+}
+
+/**
+ * Check if two edges are loosely equal (Does not check if one is Edge and the other is not)
+ * @param edge1 The first edge to check if it is equal to the second edge
+ * @param edge2 The second edge to check if it is equal to the first edge
+ * @returns `true` if they are equal; `false` otherwise
+ */
+export function softEqualEdges(edge1: OneOf3<FromEdge, ToEdge, Edge>, edge2: OneOf3<FromEdge, ToEdge, Edge>): boolean {
+	const common = edge1.id === edge2.id && edge1.sequence === edge2.sequence && edge1.next === edge2.next
 
 	// edge1 is ToEdge
 	if (typeof edge1.from === "undefined") return common && edge1.to === edge2.to
@@ -28,11 +64,17 @@ export function softEqualEdges(edge1: OneOf3<FromEdge, ToEdge, Edge>, edge2: One
 	else return common && edge1.to === edge2.to && edge1.from === edge2.from
 }
 
+/**
+ * Check if two edges are equal
+ * @param edge1 The first edge to check if it is equal to the second edge
+ * @param edge2 The second edge to check if it is equal to the first edge
+ * @returns `true` if they are equal; `false` otherwise
+ */
 export function equalEdges(edge1: OneOf3<FromEdge, ToEdge, Edge>, edge2: OneOf3<FromEdge, ToEdge, Edge>): boolean {
 	// Check the length of each one
 	if (Object.keys(edge1).length !== Object.keys(edge2).length) return false
 
-	const common = edge1.id === edge2.id && edge1.sequence === edge2.sequence
+	const common = edge1.id === edge2.id && edge1.sequence === edge2.sequence && edge1.next === edge2.next
 
 	// ToEdge
 	if (typeof edge1.from === "undefined") {
@@ -49,18 +91,38 @@ export function equalEdges(edge1: OneOf3<FromEdge, ToEdge, Edge>, edge2: OneOf3<
 	else return common && edge1.to === edge2.to && edge1.from === edge2.from
 }
 
+/**
+ * Check if an edge is a FromEdge
+ * @param edge The edge to check
+ * @returns `true` if the edge is a FromEdge; `false` otherwise
+ */
 export function isFromEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): edge is FromEdge {
 	return typeof edge.to === "undefined"
 }
 
+/**
+ * Check if an edge is a ToEdge
+ * @param edge The edge to check
+ * @returns `true` if the edge is a ToEdge; `false` otherwise
+ */
 export function isToEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): edge is ToEdge {
 	return typeof edge.from === "undefined"
 }
 
+/**
+ * Check if an edge is an Edge
+ * @param edge The edge to check
+ * @returns `true` if the edge is an Edge; `false` otherwise
+ */
 export function isEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): edge is Edge {
 	return typeof edge.to !== "undefined" && typeof edge.from !== "undefined"
 }
 
+/**
+ * Get all the permutations of a word
+ * @param word The word to get the permutations of
+ * @returns The permutations of the word
+ */
 export function permutation(word: Word): Word[] {
 	const result: Word[] = []
 
