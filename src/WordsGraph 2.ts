@@ -1,11 +1,136 @@
-import type { OneOf3 } from "space.types"
+import type { OneOf2, OneOf3 } from "space.types"
 import type { FromEdge, ToEdge, Edge, Letter, Word } from "./types.d.ts"
-import { equalObj } from "./helpers.js"
+import { isEdge, isFromEdge, isToEdge, softEqualEdges } from "./helpers.js"
+
+/**
+ * A set used to easily search through a set of FromEdge or ToEdge
+ * @template E The edge to be used in the set
+ */
+class OneVertexEdges<E extends OneOf2<FromEdge, ToEdge>> {
+	/**
+	 * The vertex this set relates to as a `from` or a `to` vertex
+	 */
+	#vertex: Letter
+	/**
+	 * All edges in the set
+	 */
+	#edges: Set<E>
+
+	/**
+	 * All edges in the set
+	 */
+	get edges(): Set<Edge> {
+		return new Set(this.map(edge => {
+			if (typeof edge.from === "undefined") return {
+				...edge,
+				from: this.#vertex,
+			} as Edge
+			else if (typeof edge.to === "undefined") return {
+				...edge,
+				to: this.#vertex,
+			} as Edge
+			else throw new Error("Incorrect class configuration.")
+		}))
+	}
+
+	/**
+	 * Construct a new OneVertexEdges
+	 * @param vertex The vertex this set relates to as a `from` or a `to` vertex
+	 * @param edges All edges in the set
+	 */
+	constructor(vertex: Letter, edges: Set<E> = new Set()) {
+		this.#vertex = vertex
+		this.#edges = edges
+	}
+
+	/**
+	 * Add an edge to the set
+	 * @param edge The edge to add
+	 */
+	add(edge: E): this {
+		this.#edges.add(edge)
+		return this
+	}
+
+	/**
+	 * Returns the value of the first element in this iterator where predicate is true, and undefined
+	 * otherwise.
+	 * @param predicate find calls predicate once for each element of this iterator, in
+	 * order, until it finds one where predicate returns true. If such an element is found, find
+	 * immediately returns that element value. Otherwise, find returns undefined.
+	 */
+	find<T extends E>(predicate: (value: E, index: number) => value is T): T | undefined
+	find(predicate: (value: E, index: number) => unknown): E | undefined
+	find(predicate: (value: E, index: number) => unknown): E | undefined {
+		return this.#edges.values().find(predicate)
+	}
+
+	/**
+	 * Determines whether the specified callback function returns true for any element of this iterator.
+	 * @param predicate A function that accepts up to two arguments. The some method calls
+	 * the predicate function for each element in this iterator until the predicate returns a value
+	 * true, or until the end of the iterator.
+	 */
+	some(predicate: (value: E, index: number) => unknown): boolean {
+		return this.#edges.values().some(predicate)
+	}
+
+	/**
+	 * Creates an iterator whose values are the result of applying the callback to the values from this iterator.
+	 * @param callbackfn A function that accepts up to two arguments to be used to transform values from the underlying iterator.
+	 */
+	map<T>(callbackfn: (value: E, index: number) => T): IteratorObject<T, undefined, unknown> {
+		return this.#edges.values().map<T>(callbackfn)
+	}
+
+	/**
+	 * Check if an edge exists in the set. Checks by reference AND by value.
+	 * @param edge The edge to check
+	 * @returns `true` if it exists in the set; `false` otherwise
+	 */
+	has(edge: E): boolean {
+		// Check by reference
+		if (this.#edges.has(edge)) return true
+
+		// Check by value
+		return this.some(edge => softEqualEdges(edge, edge))
+	}
+
+	/**
+	 * Search for an edge in the set based on some specifications
+	 * @param value The specifications of the edge to search using
+	 * @returns The edge if found; `undefined` otherwise
+	 */
+	search(value: Partial<E>): Edge | undefined {
+		const edge = this.find(edge =>
+			(typeof value.id === "undefined" || (typeof value.id !== "undefined" && edge.id === value.id)) &&
+			(typeof value.sequence === "undefined" || (typeof value.sequence !== "undefined" && edge.sequence === value.sequence)) &&
+			(typeof value.from === "undefined" || (typeof value.from !== "undefined" && edge.from === value.from)) &&
+			(typeof value.to === "undefined" || (typeof value.to !== "undefined" && edge.to === value.to))
+		)
+
+		if (typeof edge === "undefined") return undefined
+		else if (typeof edge.from === "undefined") return {
+			...edge,
+			from: this.#vertex,
+		}
+		else if (typeof edge.to === "undefined") return {
+			...edge,
+			to: this.#vertex,
+		}
+	}
+}
 
 /** A graph that connects each letter of a set of words together */
 export default class WordsGraph {
-	#fromVertexToEdge: Map<Letter, Set<ToEdge>>
-	#toVertexFromEdge: Map<Letter, Set<FromEdge>>
+	/**
+	 * A map from vertices to the edges which the vertices are the `from` vertex in the edge.
+	 */
+	#fromVertexToEdge: Map<Letter, OneVertexEdges<ToEdge>>
+	/**
+	 * A map from vertices to the edges which the vertices are the `to` vertex in the edge.
+	 */
+	#toVertexFromEdge: Map<Letter, OneVertexEdges<FromEdge>>
 
 	/**
 	 * All the vertices in the graph
@@ -16,12 +141,8 @@ export default class WordsGraph {
 	 */
 	get edges(): Set<Edge> {
 		return this.#fromVertexToEdge
-			.entries()
-			.map(vertexToEdge =>
-				vertexToEdge[1]
-					.values()
-					.map(edge => { return { ...edge, from: vertexToEdge[0] } as Edge })
-			)
+			.values()
+			.map(edges => edges.edges)
 			.reduce((pre, curr) => {
 				curr.forEach(edge => pre.add(edge))
 				return pre
@@ -43,10 +164,12 @@ export default class WordsGraph {
 	/**
 	 * Add a vertex to the graph
 	 * @param vertex The vertex to add
+	 * @returns The WordsGraph itself to chain adding vertices
 	 */
-	addVertex(vertex: Letter): void {
-		this.#fromVertexToEdge.set(vertex, new Set())
-		this.#toVertexFromEdge.set(vertex, new Set())
+	addVertex(vertex: Letter): this {
+		this.#fromVertexToEdge.set(vertex, new OneVertexEdges(vertex))
+		this.#toVertexFromEdge.set(vertex, new OneVertexEdges(vertex))
+		return this
 	}
 
 	/**
@@ -55,15 +178,7 @@ export default class WordsGraph {
 	 * @returns All the edges connected to a vertex
 	 */
 	vertexEdges(vertex: Letter): Set<Edge> {
-		return new Set(
-			this.fromVertexEdges(vertex)
-				.values()
-				.map(edge => { return { ...edge, from: vertex } as Edge })
-		).union(new Set(
-			this.toVertexEdges(vertex)
-				.values()
-				.map(edge => { return { ...edge, to: vertex } as Edge })
-		))
+		return this.fromVertexEdges(vertex).union(this.toVertexEdges(vertex))
 	}
 
 	/**
@@ -71,8 +186,8 @@ export default class WordsGraph {
 	 * @param vertex The vertex to get all the edges that go from it
 	 * @returns All the edges that go from a vertex
 	 */
-	fromVertexEdges(vertex: Letter): Set<ToEdge> {
-		return this.#fromVertexToEdge.get(vertex)!
+	fromVertexEdges(vertex: Letter): Set<Edge> {
+		return this.#fromVertexToEdge.get(vertex)!.edges
 	}
 
 	/**
@@ -80,8 +195,8 @@ export default class WordsGraph {
 	 * @param vertex The vertex to get all the edges that go to it
 	 * @returns All the edges that go to a vertex
 	 */
-	toVertexEdges(vertex: Letter): Set<FromEdge> {
-		return this.#toVertexFromEdge.get(vertex)!
+	toVertexEdges(vertex: Letter): Set<Edge> {
+		return this.#toVertexFromEdge.get(vertex)!.edges
 	}
 
 	//////////////////////
@@ -91,8 +206,9 @@ export default class WordsGraph {
 	/**
 	 * Add an edge to the graph
 	 * @param edge The edge to add
+	 * @returns The WordsGraph itself to chain adding edges
 	 */
-	addEdge(edge: Edge): void {
+	addEdge(edge: Edge): this {
 		// Check that each vertex exist in the graph
 		if (!this.#fromVertexToEdge.has(edge.from)) throw new Error(`Vertex "${edge.from}" was not found.`)
 		if (!this.#fromVertexToEdge.has(edge.to)) throw new Error(`Vertex "${edge.to}" was not found.`)
@@ -108,6 +224,8 @@ export default class WordsGraph {
 			sequence: edge.sequence,
 			from: edge.from,
 		})
+
+		return this
 	}
 
 	/**
@@ -148,61 +266,54 @@ export default class WordsGraph {
 		this.#checkEdge(edge)
 
 		const toEdge: Edge | ToEdge = typeof edge.to === "undefined" ? this.completeEdge(edge) : edge
-		const nextEdge = this.#fromVertexToEdge.get(toEdge.to)!.values().find(e => e.id === toEdge.id && e.sequence === toEdge.sequence + 1)
+		const nextEdge = this.#fromVertexToEdge.get(toEdge.to)!.find(e => e.id === toEdge.id && e.sequence === toEdge.sequence + 1)
 		if (typeof nextEdge === "undefined") return undefined
 		else return this.completeEdge(nextEdge)
 	}
 
-	#completeEdgeNoCheck(edge: OneOf3<FromEdge, ToEdge, Edge>): Edge {
-		// FromEdge
-		if (typeof edge.to === "undefined") return {
-			...edge,
-			to: this.#fromVertexToEdge.get(edge.from)!.values().find(e => e.id === edge.id && e.sequence === edge.sequence)!.to,
-		}
-		// ToEdge
-		else if (typeof edge.from === "undefined") return {
-			...edge,
-			from: this.#toVertexFromEdge.get(edge.to)!.values().find(e => e.id === edge.id && e.sequence === edge.sequence)!.from,
-		}
-		// Edge
+	/**
+	 * Get the full edge (i.e. have all the properties such as `from`, `to`, etc.)
+	 * @param edge The edge to get
+	 * @returns The full edge
+	 */
+	#completeEdgeNoCheck(edge: OneOf3<FromEdge, ToEdge, Edge>): Edge | undefined {
+		if (isFromEdge(edge)) return this.#fromVertexToEdge.get(edge.from)!.search({ id: edge.id, sequence: edge.sequence })
+		else if (isToEdge(edge)) return this.#toVertexFromEdge.get(edge.to)!.search({ id: edge.id, sequence: edge.sequence })
 		else return edge
 	}
 
+	/**
+	 * Get the full edge (i.e. have all the properties such as `from`, `to`, etc.)
+	 * @param edge The edge to get
+	 * @returns The full edge
+	 * @throws An error if the edge is not found
+	 */
 	completeEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): Edge {
 		// Check if the edge exists in the graph
 		this.#checkEdge(edge)
 
-		return this.#completeEdgeNoCheck(edge)
+		return this.#completeEdgeNoCheck(edge)!
 	}
 
+	/**
+	 * Checks if the graph has an edge
+	 * @param edge The edge to search for
+	 * @returns `true` if the graph has the edge; `false` otherwise
+	 * @throws An error if the edge given is not an edge
+	 */
 	hasEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): boolean {
-		let hasFrom = false
-		let hasTo = false
+		if (isEdge(edge)) return this.#fromVertexToEdge.get(edge.from)!.has(edge)
+		else if (isFromEdge(edge)) return typeof this.#completeEdgeNoCheck(edge) !== "undefined"
+		else if (isToEdge(edge)) return typeof this.#completeEdgeNoCheck(edge) !== "undefined"
 
-		// FromEdge or Edge
-		if (typeof edge.from !== "undefined") {
-			// Check if vertex from exists
-			const edges = this.#toVertexFromEdge.get(this.#completeEdgeNoCheck(edge).to)
-			if (typeof edges === "undefined") return false
-
-			// Check if edge exists
-			hasFrom = edges.values().some(e => equalObj(e, { id: edge.id, sequence: edge.sequence, from: edge.from }))
-			if (typeof edge.to === "undefined") return hasFrom
-		}
-		// ToEdge or Edge
-		if (typeof edge.to !== "undefined") {
-			// Check if vertex to exists
-			const edges = this.#fromVertexToEdge.get(this.#completeEdgeNoCheck(edge).from)
-			if (typeof edges === "undefined") return false
-
-			// Check if edge exists
-			hasTo = edges.values().some(e => equalObj(e, { id: edge.id, sequence: edge.sequence, to: edge.to }))
-			if (typeof edge.from === "undefined") return hasTo
-		}
-
-		return hasFrom && hasTo
+		throw new Error(`Edge ${edge} is not an edge.`)
 	}
 
+	/**
+	 * Check if an edge exists in the graph. If it doesn't, throw an error
+	 * @param edge The edge to check for
+	 * @throws An error if the edge is not found
+	 */
 	#checkEdge(edge: OneOf3<FromEdge, ToEdge, Edge>): void {
 		if (!this.hasEdge(edge)) throw new Error(`Edge ${edge} does not exist in graph.`)
 	}
@@ -237,12 +348,12 @@ export default class WordsGraph {
 	 * @param word The word
 	 * @returns All the edges of the words that can complete the word
 	 */
-	autocomplete(word: Word): Set<ToEdge> {
+	autocomplete(word: Word): Set<Edge> {
 		// If there are no letters, then return an empty set
 		if (word.length === 0) return new Set()
 
 		// Get all the start edges
-		let edges: Set<ToEdge> = this.fromVertexEdges(word[0]!)
+		let edges: Set<Edge> = this.fromVertexEdges(word[0]!)
 
 		// If the word is one letter, return all the edges from that letter
 		if (word.length === 1) return edges

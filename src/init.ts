@@ -31,4 +31,3 @@ for (const word of words) {
 }
 
 console.timeEnd("Init Graph")
-console.log("Added words to the graph!")
