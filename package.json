@@ -1,0 +1,21 @@
+{
+  "name": "search-word-graph",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "main": "dir/index.js",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.18.0",
+  "devDependencies": {
+    "@types/bun": "^1.2.23",
+    "@types/node": "^24.6.2",
+    "space.types": "^0.0.2",
+    "typescript": "^5.9.3"
+  }
+}
