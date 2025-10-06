@@ -1,23 +1,31 @@
 import { wordsGraph } from "./init.js"
 
 const wordToAutocomplete = "screen"
-console.time("test")
+console.time("autocomplete")
 const autocompleteEdges = wordsGraph.autocomplete(wordToAutocomplete)
-console.timeEnd("test")
+console.timeEnd("autocomplete")
 
 // console.log(autocompleteEdges)
 
 // console.log(wordToAutocomplete.slice(0, -1) + wordsGraph.complete(autocompleteEdges.values().toArray()[1]!))
 
-console.time("test 2")
+console.time("complete")
 for (const autocompleteEdge of autocompleteEdges) {
 	console.log(wordToAutocomplete.slice(0, -2) + wordsGraph.complete(autocompleteEdge))
 }
-console.timeEnd("test 2")
+console.timeEnd("complete")
 
-// const test = new Set<{ t: number }>()
-// for (let i = 0; i < 1_000_000; i++) test.add({ t: i })
+// console.time("autocomplete")
+// const autocompleteEdges = wordsGraph.autocompleteStream(wordToAutocomplete)
+// console.timeEnd("autocomplete")
 
-// console.time("object")
-// for (let i = 0; i < 1_000; i++) test.values()
-// console.timeEnd("object")
+// // console.log(autocompleteEdges.next().value)
+// // console.log(autocompleteEdges.next().value)
+// // console.log(autocompleteEdges.next().value)
+// // console.log(autocompleteEdges.next().value)
+
+// console.time("complete")
+// for (const autocompleteEdge of autocompleteEdges) {
+// 	console.log(wordToAutocomplete.slice(0, -2) + wordsGraph.complete(autocompleteEdge))
+// }
+// console.timeEnd("complete")

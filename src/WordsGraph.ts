@@ -294,6 +294,39 @@ export default class WordsGraph {
 		return edges
 	}
 
+	*#streamAutocompleteHelper(word: Word, index: number, edge: Edge): Generator<Edge, void, unknown> {
+		// Reached after the end of the word
+		if (index >= word.length) {
+			yield edge
+			return
+		}
+
+		if (edge.next !== null && edge.next.to === word[index]) {
+			yield* this.#streamAutocompleteHelper(word, index + 1, edge.next)
+		}
+	}
+
+	*streamAutocomplete(word: Word): Generator<Edge, void, unknown> {
+		// If there are no letters, then return an empty set
+		if (word.length === 0) return
+
+		// Get all the start edges
+		let edges: Set<Edge> = this.fromVertexEdges(word[0]!)
+
+		// If the word is one letter, return all the edges from that letter
+		if (word.length === 1) {
+			for (const edge of edges) yield edge
+			return
+		}
+
+		// Filter the edges that has the to letter to the second character and the sequence is 0 (i.e. start of the word)
+		edges = new Set(edges.values().filter(edge => edge.to === word[1] && edge.sequence === 0))
+
+		for (const edge of edges) {
+			yield* this.#streamAutocompleteHelper(word, 2, edge)
+		}
+	}
+
 	/**
 	 * Get all words that can be completed by a word
 	 * @param word The word to check
@@ -311,6 +344,16 @@ export default class WordsGraph {
 		}
 
 		return words
+	}
+
+	*steamCompleteAutocomplete(word: Word): Generator<Word, void, unknown> {
+		// Get all the autocomplete edges
+		const autocompleteEdges = this.streamAutocomplete(word)
+
+		// Complete each edge
+		for (const edge of autocompleteEdges) {
+			yield (word.slice(0, -2) + this.complete(edge))
+		}
 	}
 
 	// matchScramble(word: Word): Word[] {
