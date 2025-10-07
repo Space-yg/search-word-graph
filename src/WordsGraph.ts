@@ -262,38 +262,25 @@ export default class WordsGraph {
 	 * @returns All the edges of the words that can complete the word
 	 */
 	autocomplete(word: Word): Set<Edge> {
-		// If there are no letters, then return an empty set
-		if (word.length === 0) return new Set()
+		const edges: Set<Edge> = new Set()
+		const generator = this.streamAutocomplete(word)
 
-		// Get all the start edges
-		let edges: Set<Edge> = this.fromVertexEdges(word[0]!)
-
-		// If the word is one letter, return all the edges from that letter
-		if (word.length === 1) return edges
-
-		// Filter the edges that has the to letter to the second character and the sequence is 0 (i.e. start of the word)
-		edges = new Set(edges.values().filter(edge => edge.to === word[1] && edge.sequence === 0))
-
-		// For each of the next letter (starting from 1 and ending with word.length - 1)
-		for (let i = 1; i < word.length - 1; i++) {
-			const currentLetter = word[i]!
-			const nextLetter = word[i + 1]
-
-			// Get all the edges where the current letter is the from letter
-			const edgesFromLetter = this.fromVertexEdges(currentLetter)
-
-			// Filter the edges by the next letter and if the ID exists in the previous edges
-			const edgesCorrectFromTo = edgesFromLetter.values().filter(edge => edge.to === nextLetter && edges.values().some(e => e.id === edge.id))
-
-			// Set the filtered edges to the current edges
-			edges = new Set(edgesCorrectFromTo)
-
-			if (edges.size === 0) break
+		let result: IteratorResult<Edge, void> = generator.next()
+		while (!result.done) {
+			edges.add(result.value)
+			result = generator.next()
 		}
 
 		return edges
 	}
 
+	/**
+	 * Check if an edge has a next edge. If so, check the next edge.
+	 * @param word The word to use for the check
+	 * @param index The index in the word at which the check will happen
+	 * @param edge The edge to check
+	 * @returns The last edge, or nothing if the edge does not match the word
+	 */
 	*#streamAutocompleteHelper(word: Word, index: number, edge: Edge): Generator<Edge, void, unknown> {
 		// Reached after the end of the word
 		if (index >= word.length) {
@@ -301,11 +288,17 @@ export default class WordsGraph {
 			return
 		}
 
+		// Check if has a next edge and is a correct edge
 		if (edge.next !== null && edge.next.to === word[index]) {
 			yield* this.#streamAutocompleteHelper(word, index + 1, edge.next)
 		}
 	}
 
+	/**
+	 * Get all the edges of the words that can complete the word
+	 * @param word The word
+	 * @returns All the edges of the words that can complete the word
+	 */
 	*streamAutocomplete(word: Word): Generator<Edge, void, unknown> {
 		// If there are no letters, then return an empty set
 		if (word.length === 0) return
@@ -346,6 +339,11 @@ export default class WordsGraph {
 		return words
 	}
 
+	/**
+	 * Get all words that can be completed by a word
+	 * @param word The word to check
+	 * @returns All words that can be completed by a word
+	 */
 	*steamCompleteAutocomplete(word: Word): Generator<Word, void, unknown> {
 		// Get all the autocomplete edges
 		const autocompleteEdges = this.streamAutocomplete(word)

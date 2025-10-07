@@ -4,7 +4,7 @@ import WordsGraph from "./WordsGraph.js"
 console.time("Init Graph")
 
 // Get all the words from the file
-const wordsFromFile: string = await Bun.file("../../Useful Stuff/English Words.txt").text()
+const wordsFromFile: string = await Bun.file("./assets/English Words.txt").text()
 const words: string[] = wordsFromFile.split("\r\n")
 
 // Create the graph

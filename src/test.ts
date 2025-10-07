@@ -5,13 +5,13 @@ console.time("autocomplete")
 const autocompleteEdges = wordsGraph.autocomplete(wordToAutocomplete)
 console.timeEnd("autocomplete")
 
-// console.log(autocompleteEdges)
+console.log(autocompleteEdges.size)
 
 // console.log(wordToAutocomplete.slice(0, -1) + wordsGraph.complete(autocompleteEdges.values().toArray()[1]!))
 
 console.time("complete")
 for (const autocompleteEdge of autocompleteEdges) {
-	console.log(wordToAutocomplete.slice(0, -2) + wordsGraph.complete(autocompleteEdge))
+	wordToAutocomplete.slice(0, -2) + wordsGraph.complete(autocompleteEdge)
 }
 console.timeEnd("complete")
 

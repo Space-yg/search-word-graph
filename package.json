@@ -1,16 +1,25 @@
 {
   "name": "search-word-graph",
-  "version": "1.0.0",
-  "description": "",
+  "version": "0.0.1",
+  "description": "Search for a word connected using a graph!",
   "type": "module",
   "main": "dir/index.js",
   "scripts": {
     "build": "tsc",
-    "watch": "tsc --watch"
+    "watch": "tsc --watch",
+    "prod": "pnpm run build && bun run ./dist/index.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "search",
+    "word",
+    "graph"
+  ],
+  "author": {
+    "name": "Space.yg",
+    "email": "yousefalaadin050@gmail.com",
+    "url": "https://github.com/Space-yg"
+  },
+  "license": "MIT",
   "packageManager": "pnpm@10.18.0",
   "devDependencies": {
     "@types/bun": "^1.2.23",
