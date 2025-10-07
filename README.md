@@ -4,6 +4,8 @@ This project started as an experiment, but then didn't really grow that much int
 
 ![Demo](./assets/demo.gif)
 
+*The demo does not look that great because of the recording, but it works wonderful, so try it out!*
+
 This project creates a graph that links each letter of each word in the English alphabet together in a graph in order to be used to search through a list of words. My hypothesis here is that it would be more memory efficient to use a graph as opposed to using a hash map while having the same performance as the hash map.
 
 ## Motivation
